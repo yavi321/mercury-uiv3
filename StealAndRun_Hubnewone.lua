@@ -1,7 +1,7 @@
 --[[
     ╔═══════════════════════════════════════════════════╗
-    ║   STEAL & RUN HUB v11.0 — Kovarite Edition       ║
-    ║   AC Bypass v2.0 | ESP Full Lock | Aimbot 2-Phase ║
+    ║   STEAL & RUN HUB v12.0 — Kovarite Edition        ║
+    ║   AC Bypass v3.0 | ESP Full Lock | Aimbot 2-Phase ║
     ║   Kovarite UI — External Library                  ║
     ╚═══════════════════════════════════════════════════╝
 ]]
@@ -23,6 +23,141 @@ local LocalPlayer = Players.LocalPlayer
 local Camera      = Workspace.CurrentCamera
 local Mouse       = LocalPlayer:GetMouse()
 
+---------------------------------------------------------------
+-- LOADER SCREEN (1-100%)
+---------------------------------------------------------------
+local loaderGui = Instance.new("ScreenGui")
+loaderGui.Name = "HubLoader_"..tostring(math.random(100000,999999))
+loaderGui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+loaderGui.ResetOnSpawn = false
+pcall(function() loaderGui.Parent = CoreGui end)
+if not loaderGui.Parent then loaderGui.Parent = LocalPlayer:WaitForChild("PlayerGui") end
+
+-- Full screen dark overlay
+local overlay = Instance.new("Frame")
+overlay.Size = UDim2.new(1,0,1,0)
+overlay.BackgroundColor3 = Color3.fromRGB(10,10,15)
+overlay.BorderSizePixel = 0
+overlay.Parent = loaderGui
+
+-- Title text
+local titleLbl = Instance.new("TextLabel")
+titleLbl.Size = UDim2.new(1,0,0,40)
+titleLbl.Position = UDim2.new(0,0,0.38,0)
+titleLbl.BackgroundTransparency = 1
+titleLbl.Text = "STEAL & RUN"
+titleLbl.TextColor3 = Color3.fromRGB(180,130,255)
+titleLbl.TextSize = 36
+titleLbl.Font = Enum.Font.GothamBold
+titleLbl.Parent = overlay
+
+-- Subtitle
+local subLbl = Instance.new("TextLabel")
+subLbl.Size = UDim2.new(1,0,0,20)
+subLbl.Position = UDim2.new(0,0,0.38,42)
+subLbl.BackgroundTransparency = 1
+subLbl.Text = "HUB v12.0 — Loading..."
+subLbl.TextColor3 = Color3.fromRGB(140,140,160)
+subLbl.TextSize = 14
+subLbl.Font = Enum.Font.Gotham
+subLbl.Parent = overlay
+
+-- Progress bar background
+local barBG = Instance.new("Frame")
+barBG.Size = UDim2.new(0.4,0,0,6)
+barBG.Position = UDim2.new(0.3,0,0.52,0)
+barBG.BackgroundColor3 = Color3.fromRGB(30,30,40)
+barBG.BorderSizePixel = 0
+barBG.Parent = overlay
+local barCorner = Instance.new("UICorner")
+barCorner.CornerRadius = UDim.new(0,3)
+barCorner.Parent = barBG
+
+-- Progress bar fill
+local barFill = Instance.new("Frame")
+barFill.Size = UDim2.new(0,0,1,0)
+barFill.BackgroundColor3 = Color3.fromRGB(140,90,255)
+barFill.BorderSizePixel = 0
+barFill.Parent = barBG
+local fillCorner = Instance.new("UICorner")
+fillCorner.CornerRadius = UDim.new(0,3)
+fillCorner.Parent = barFill
+
+-- Glow effect on fill bar
+local barGlow = Instance.new("UIGradient")
+barGlow.Color = ColorSequence.new({
+    ColorSequenceKeypoint.new(0, Color3.fromRGB(100,60,220)),
+    ColorSequenceKeypoint.new(0.5, Color3.fromRGB(180,130,255)),
+    ColorSequenceKeypoint.new(1, Color3.fromRGB(100,60,220)),
+})
+barGlow.Parent = barFill
+
+-- Percentage text
+local pctLbl = Instance.new("TextLabel")
+pctLbl.Size = UDim2.new(1,0,0,20)
+pctLbl.Position = UDim2.new(0,0,0.52,12)
+pctLbl.BackgroundTransparency = 1
+pctLbl.Text = "0%"
+pctLbl.TextColor3 = Color3.fromRGB(180,130,255)
+pctLbl.TextSize = 14
+pctLbl.Font = Enum.Font.GothamBold
+pctLbl.Parent = overlay
+
+-- Status text (what's loading)
+local statusLbl = Instance.new("TextLabel")
+statusLbl.Size = UDim2.new(1,0,0,16)
+statusLbl.Position = UDim2.new(0,0,0.52,32)
+statusLbl.BackgroundTransparency = 1
+statusLbl.Text = ""
+statusLbl.TextColor3 = Color3.fromRGB(100,100,120)
+statusLbl.TextSize = 11
+statusLbl.Font = Enum.Font.Gotham
+statusLbl.Parent = overlay
+
+local loaderStages = {
+    {pct=5,  msg="Initializing core services..."},
+    {pct=12, msg="Scanning game environment..."},
+    {pct=20, msg="Loading AC bypass v3.0..."},
+    {pct=28, msg="Hooking __namecall..."},
+    {pct=35, msg="Neutralizing detectors..."},
+    {pct=42, msg="Blocking remote signals..."},
+    {pct=50, msg="Loading Kovarite UI library..."},
+    {pct=58, msg="Building combat modules..."},
+    {pct=65, msg="Building ESP systems..."},
+    {pct=72, msg="Building loot scanner..."},
+    {pct=78, msg="Initializing aimbot engine..."},
+    {pct=84, msg="Setting up render pipeline..."},
+    {pct=90, msg="Loading theme manager..."},
+    {pct=95, msg="Finalizing configuration..."},
+    {pct=100, msg="Ready!"},
+}
+
+local currentStage = 1
+for pct = 1, 100 do
+    if currentStage <= #loaderStages and pct >= loaderStages[currentStage].pct then
+        statusLbl.Text = loaderStages[currentStage].msg
+        currentStage = currentStage + 1
+    end
+    pctLbl.Text = tostring(pct).."%"
+    barFill.Size = UDim2.new(pct/100, 0, 1, 0)
+    RunService.RenderStepped:Wait()
+end
+
+-- Brief pause at 100% so they see "Ready!"
+task.wait(0.4)
+
+-- Fade out
+local fadeTween = TweenService:Create(overlay, TweenInfo.new(0.5, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {BackgroundTransparency = 1})
+local titleFade = TweenService:Create(titleLbl, TweenInfo.new(0.4), {TextTransparency = 1})
+local subFade = TweenService:Create(subLbl, TweenInfo.new(0.4), {TextTransparency = 1})
+local pctFade = TweenService:Create(pctLbl, TweenInfo.new(0.4), {TextTransparency = 1})
+local statusFade = TweenService:Create(statusLbl, TweenInfo.new(0.4), {TextTransparency = 1})
+local barBGFade = TweenService:Create(barBG, TweenInfo.new(0.4), {BackgroundTransparency = 1})
+local barFillFade = TweenService:Create(barFill, TweenInfo.new(0.4), {BackgroundTransparency = 1})
+fadeTween:Play(); titleFade:Play(); subFade:Play(); pctFade:Play(); statusFade:Play(); barBGFade:Play(); barFillFade:Play()
+fadeTween.Completed:Wait()
+loaderGui:Destroy()
+
 local function getHRP()
     local ch = LocalPlayer.Character
     return ch and ch:FindFirstChild("HumanoidRootPart")
@@ -36,61 +171,109 @@ end
 local aimTargetFunc = nil
 
 ---------------------------------------------------------------
--- ANTI-CHEAT BYPASS v2.0 (from recon dump)
+-- ANTI-CHEAT BYPASS v3.0 (recon Dec 31 2026 — new RobRunAntiCheat + Vigilant)
 ---------------------------------------------------------------
 -- Block kicks
 pcall(function()
-    local oldKick = Instance.new("RemoteEvent").FireServer
     hookfunction(LocalPlayer.Kick, newcclosure(function() return end))
 end)
 
--- Identify AC remotes from recon
-local combatFolder = ReplicatedStorage:FindFirstChild("RobRunCombat")
-local gameFolder   = ReplicatedStorage:FindFirstChild("RobRunGame")
-local permFolder   = ReplicatedStorage:FindFirstChild("RobRunPermRemotes")
+-- Identify ALL AC-related folders from recon
+local combatFolder  = ReplicatedStorage:FindFirstChild("RobRunCombat")
+local gameFolder    = ReplicatedStorage:FindFirstChild("RobRunGame")
+local permFolder    = ReplicatedStorage:FindFirstChild("RobRunPermRemotes")
+local acFolder      = ReplicatedStorage:FindFirstChild("RobRunAntiCheat")     -- NEW
+local vigilantFolder= ReplicatedStorage:FindFirstChild("RobRunVigilant")       -- NEW
 
+-- Map all AC remotes to block (outbound reporting / detection)
 local acRemotes = {}
+-- Combat: Pulse (heartbeat check)
 if combatFolder then
     local pulse = combatFolder:FindFirstChild("Pulse")
     if pulse then acRemotes[pulse] = "Pulse" end
 end
+-- Game: BanFeed (ban list relay)
 if gameFolder then
     local ban = gameFolder:FindFirstChild("BanFeed")
     if ban then acRemotes[ban] = "BanFeed" end
-    local state = gameFolder:FindFirstChild("State")
-    if state then acRemotes[state] = "State" end
 end
+-- PermRemotes: Report, Hello, GetAuthority, Notice
 if permFolder then
-    local report = permFolder:FindFirstChild("Report")
-    if report then acRemotes[report] = "Report" end
-    local hello = permFolder:FindFirstChild("Hello")
-    if hello then acRemotes[hello] = "Hello" end
-    local auth = permFolder:FindFirstChild("GetAuthority")
-    if auth then acRemotes[auth] = "GetAuthority" end
+    for _,child in pairs(permFolder:GetChildren()) do
+        if child:IsA("RemoteEvent") or child:IsA("RemoteFunction") then
+            acRemotes[child] = child.Name
+        end
+    end
+end
+-- NEW: RobRunAntiCheat — block SetEnabled and Whitelist (outbound events)
+-- BUT let Bypass RemoteFunction through: server challenge-response must respond correctly
+if acFolder then
+    local setEn = acFolder:FindFirstChild("SetEnabled")
+    if setEn then acRemotes[setEn] = "AC_SetEnabled" end
+    local wl = acFolder:FindFirstChild("Whitelist")
+    if wl then acRemotes[wl] = "AC_Whitelist" end
+end
+-- NEW: RobRunVigilant.Threat — block threat reports to server
+if vigilantFolder then
+    local threat = vigilantFolder:FindFirstChild("Threat")
+    if threat then acRemotes[threat] = "Vigilant_Threat" end
+end
+-- RobRunErrors — block error reports
+local errRemote = ReplicatedStorage:FindFirstChild("RobRunErrors")
+if errRemote then acRemotes[errRemote] = "Errors" end
+
+-- Hook the AC Bypass RemoteFunction's OnClientInvoke to spoof challenge-response
+-- The server calls this TO the client — we let the original handler respond if it exists
+-- If no handler was set yet, we set a passthrough that returns true
+if acFolder then
+    local bypassRF = acFolder:FindFirstChild("Bypass")
+    if bypassRF and bypassRF:IsA("RemoteFunction") then
+        pcall(function()
+            local origCB = bypassRF.OnClientInvoke
+            bypassRF.OnClientInvoke = function(...)
+                if origCB then
+                    return origCB(...)
+                end
+                return true
+            end
+        end)
+    end
 end
 
--- Neutralize detection scripts
+-- Neutralize detection scripts (expanded for new scripts)
 local function neutralizeDetectors()
     local detectorNames = {
-        "RobRunPermClient","RobRunTribunal","RobRunPulse",
-        "RobRunFil","RobRunErrorWatch","RobRunBanFeedClient",
-        "RobRunSteady","RobRunTroll"
+        "RobRunPermClient",       -- permission / tribunal system
+        "RobRunFil",              -- file integrity checker
+        "RobRunErrorWatch",       -- error reporter
+        "RobRunBanFeedClient",    -- ban feed display/reporter
+        "RobRunTroll",            -- troll detection
+        "RobRunVigilantClient",   -- NEW: threat detection system
+        "RobRunLimites",          -- NEW: boundary/limit checker
+        "RobRunContact",          -- NEW: contact/monitoring
+        "RobRunSteady",           -- steadiness check (may not exist)
     }
     local function scanContainer(container)
         if not container then return end
         for _,child in pairs(container:GetDescendants()) do
             if child:IsA("LocalScript") then
                 for _,name in ipairs(detectorNames) do
-                    if child.Name == name or child.Name:find(name) then
+                    if child.Name == name then
                         pcall(function() child.Disabled = true end)
                     end
+                end
+            end
+            -- Also disable Tribunal ModuleScript's parent if it loads
+            if child:IsA("ModuleScript") and child.Name == "Tribunal" then
+                local parent = child.Parent
+                if parent and parent:IsA("LocalScript") then
+                    pcall(function() parent.Disabled = true end)
                 end
             end
         end
     end
     scanContainer(LocalPlayer:FindFirstChild("PlayerScripts"))
     scanContainer(LocalPlayer:FindFirstChild("PlayerGui"))
-    scanContainer(ReplicatedStorage)
 end
 neutralizeDetectors()
 
@@ -101,8 +284,22 @@ oldNamecall = hookmetamethod(game, "__namecall", newcclosure(function(self, ...)
     local method = getnamecallmethod()
 
     if method == "FireServer" or method == "InvokeServer" then
-        -- Block AC reporting remotes
+        -- Block ALL AC reporting remotes
         if acRemotes[self] then
+            return
+        end
+
+        -- Block any remote inside the AntiCheat folder (catch new ones)
+        if acFolder and self:IsDescendantOf(acFolder) then
+            -- Exception: let Bypass RemoteFunction respond (InvokeServer won't reach here
+            -- because Bypass is server-to-client, but just in case)
+            if self.Name ~= "Bypass" then
+                return
+            end
+        end
+
+        -- Block any remote inside Vigilant folder
+        if vigilantFolder and self:IsDescendantOf(vigilantFolder) then
             return
         end
 
@@ -124,44 +321,75 @@ oldNamecall = hookmetamethod(game, "__namecall", newcclosure(function(self, ...)
     return oldNamecall(self, ...)
 end))
 
--- Heartbeat spoofer: re-block anything that re-enables
+-- Heartbeat loop: re-disable detectors, catch new remotes
 task.spawn(function()
     while task.wait(5) do
         neutralizeDetectors()
-        -- Re-block any new AC remotes
+        -- Re-scan for new remotes in AC folders
         if permFolder then
             for _,child in pairs(permFolder:GetChildren()) do
                 if child:IsA("RemoteEvent") or child:IsA("RemoteFunction") then
-                    acRemotes[child] = child.Name
+                    if not acRemotes[child] then acRemotes[child] = child.Name end
+                end
+            end
+        end
+        if acFolder then
+            for _,child in pairs(acFolder:GetChildren()) do
+                if (child:IsA("RemoteEvent") or child:IsA("RemoteFunction")) and child.Name ~= "Bypass" then
+                    if not acRemotes[child] then acRemotes[child] = "AC_"..child.Name end
+                end
+            end
+        end
+        if vigilantFolder then
+            for _,child in pairs(vigilantFolder:GetChildren()) do
+                if child:IsA("RemoteEvent") or child:IsA("RemoteFunction") then
+                    if not acRemotes[child] then acRemotes[child] = "Vigilant_"..child.Name end
                 end
             end
         end
     end
 end)
 
--- Suppress warn() to prevent AC console scanning
+-- Suppress warn() and error console output to prevent AC console scanning
 pcall(function()
     local oldWarn = warn
     warn = newcclosure(function(...)
         local msg = tostring(select(1,...) or "")
-        if msg:find("cheat") or msg:find("ban") or msg:find("kick") or msg:find("detect")
-           or msg:find("exploit") or msg:find("hack") or msg:find("violation")
-           or msg:find("tribunal") or msg:find("pulse") or msg:find("report") then
+        local low = msg:lower()
+        if low:find("cheat") or low:find("ban") or low:find("kick") or low:find("detect")
+           or low:find("exploit") or low:find("hack") or low:find("violation")
+           or low:find("tribunal") or low:find("pulse") or low:find("report")
+           or low:find("vigilant") or low:find("threat") or low:find("bypass")
+           or low:find("anticheat") or low:find("anti-cheat") or low:find("limites") then
             return
         end
         return oldWarn(...)
     end)
 end)
 
--- Watch for new detection scripts
+-- Watch for new detection scripts (expanded patterns)
 pcall(function()
     game.DescendantAdded:Connect(function(desc)
         if desc:IsA("LocalScript") then
             local nm = desc.Name
-            if nm:find("RobRun") and (nm:find("Perm") or nm:find("Tribunal") or nm:find("Pulse")
-               or nm:find("Fil") or nm:find("Error") or nm:find("BanFeed") or nm:find("Steady") or nm:find("Troll")) then
+            if nm == "RobRunPermClient" or nm == "RobRunFil" or nm == "RobRunErrorWatch"
+               or nm == "RobRunBanFeedClient" or nm == "RobRunTroll"
+               or nm == "RobRunVigilantClient" or nm == "RobRunLimites"
+               or nm == "RobRunContact" or nm == "RobRunSteady" then
                 task.wait(0.1)
                 pcall(function() desc.Disabled = true end)
+            end
+        end
+        -- Catch new remotes added to AC folders
+        if desc:IsA("RemoteEvent") or desc:IsA("RemoteFunction") then
+            if acFolder and desc:IsDescendantOf(acFolder) and desc.Name ~= "Bypass" then
+                acRemotes[desc] = "AC_"..desc.Name
+            end
+            if vigilantFolder and desc:IsDescendantOf(vigilantFolder) then
+                acRemotes[desc] = "Vigilant_"..desc.Name
+            end
+            if permFolder and desc:IsDescendantOf(permFolder) then
+                acRemotes[desc] = desc.Name
             end
         end
     end)
@@ -218,7 +446,7 @@ local Library = loadstring(game:HttpGet("https://raw.githubusercontent.com/Peliy
 
 local Window = Library:CreateWindow({
     Title = "Steal & Run Hub",
-    Footer = "v11.0 | Kovarite",
+    Footer = "v12.0 | Kovarite",
 })
 
 ---------------------------------------------------------------
@@ -516,7 +744,7 @@ ScriptBox:AddButton({
     end,
 })
 
-ScriptBox:AddLabel("Steal & Run Hub v11.0")
+ScriptBox:AddLabel("Steal & Run Hub v12.0")
 ScriptBox:AddLabel("Kovarite UI Edition")
 
 -- Menu toggle keybind
@@ -774,7 +1002,7 @@ local function getItemPrice(item)
     return nil
 end
 
-RunService:BindToRenderStep("HubESP", Enum.RenderPriority.Camera.Value + 2, function()
+RunService:BindToRenderStep("HubESP", Enum.RenderPriority.Character.Value + 1, function()
     local hrp = getHRP()
     local vpS = Camera.ViewportSize
 
@@ -801,16 +1029,15 @@ RunService:BindToRenderStep("HubESP", Enum.RenderPriority.Camera.Value + 2, func
             break
         end
 
-        -- DEPTH-ANCHORED BOX: project 2 points on the character's vertical center column
-        -- This keeps the box perfectly locked to the player regardless of camera angle
-        local rootPos = eHRP.Position
-        local topWorld = rootPos + Vector3.new(0, 2.8, 0)   -- top of head above HRP
-        local botWorld = rootPos - Vector3.new(0, 3.0, 0)   -- bottom of feet below HRP
+        -- MULTI-PART BOUNDING BOX: project actual body parts for accurate box
+        -- Runs after Character priority so part positions match visual rendering
+        local headP = ch:FindFirstChild("Head")
+        local lFoot = ch:FindFirstChild("LeftFoot") or ch:FindFirstChild("LeftLowerLeg")
+        local rFoot = ch:FindFirstChild("RightFoot") or ch:FindFirstChild("RightLowerLeg")
+        local lHand = ch:FindFirstChild("LeftHand") or ch:FindFirstChild("LeftLowerArm")
+        local rHand = ch:FindFirstChild("RightHand") or ch:FindFirstChild("RightLowerArm")
 
-        local topRaw, topOn = Camera:WorldToViewportPoint(topWorld)
-        local botRaw, botOn = Camera:WorldToViewportPoint(botWorld)
-        local ctrRaw, ctrOn = Camera:WorldToViewportPoint(rootPos)
-
+        local ctrRaw, ctrOn = Camera:WorldToViewportPoint(eHRP.Position)
         local pos = Vector2.new(ctrRaw.X, ctrRaw.Y)
 
         -- If player is behind camera, hide box/skeleton but keep name+tracer via clamped position
@@ -831,25 +1058,41 @@ RunService:BindToRenderStep("HubESP", Enum.RenderPriority.Camera.Value + 2, func
             break
         end
 
-        -- Both top and bottom must be on screen for box; use center X for stability
-        local cx = ctrRaw.X
-        local y1, y2
-
-        if topOn and botOn then
-            y1 = topRaw.Y
-            y2 = botRaw.Y
-        else
-            -- Fallback: calculate from depth using pixels-per-stud
-            local aboveRaw = Camera:WorldToViewportPoint(rootPos + Vector3.new(0, 1, 0))
-            local pps = math.abs(aboveRaw.Y - ctrRaw.Y)
-            if pps < 1 then pps = 1 end
-            y1 = ctrRaw.Y - pps * 2.8
-            y2 = ctrRaw.Y + pps * 3.0
+        -- Project key body parts to find true screen bounding box
+        local minX, maxX, minY, maxY = ctrRaw.X, ctrRaw.X, ctrRaw.Y, ctrRaw.Y
+        local partsList = {headP, lFoot, rFoot, lHand, rHand, eHRP}
+        for _, part in ipairs(partsList) do
+            if part then
+                local sv, sOn = Camera:WorldToViewportPoint(part.Position)
+                if sOn then
+                    if sv.X < minX then minX = sv.X end
+                    if sv.X > maxX then maxX = sv.X end
+                    if sv.Y < minY then minY = sv.Y end
+                    if sv.Y > maxY then maxY = sv.Y end
+                end
+            end
         end
+
+        -- Add head-top offset (head part center is mid-skull, need top of head)
+        if headP then
+            local headTop = Camera:WorldToViewportPoint(headP.Position + Vector3.new(0, 0.6, 0))
+            if minY > headTop.Y then minY = headTop.Y end
+        end
+        -- Add foot-bottom offset
+        if lFoot then
+            local footBot = Camera:WorldToViewportPoint(lFoot.Position - Vector3.new(0, 0.3, 0))
+            if maxY < footBot.Y then maxY = footBot.Y end
+        end
+
+        local cx = (minX + maxX) / 2
+        local y1 = minY - 4   -- small padding above head
+        local y2 = maxY + 2   -- small padding below feet
 
         if y2 <= y1 then y2 = y1 + 40 end
         local h = y2 - y1
-        local w = h * 0.5
+        local partW = maxX - minX
+        local w = math.max(partW + 10, h * 0.4)  -- at least as wide as parts spread + padding
+        if w > h * 0.7 then w = h * 0.7 end       -- cap width ratio
         local x1 = cx - w / 2
         local x2 = cx + w / 2
         local cLen = math.max(w * 0.25, 4)
@@ -1248,7 +1491,7 @@ end)
 pcall(function()
     StarterGui:SetCore("SendNotification", {
         Title = "Steal & Run Hub",
-        Text = "v11.0 Kovarite loaded!",
+        Text = "v12.0 Kovarite loaded!",
         Duration = 4,
     })
 end)
