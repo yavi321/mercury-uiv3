@@ -601,6 +601,13 @@ RunService:BindToRenderStep("HubAimbot", Enum.RenderPriority.Camera.Value + 1, f
 
     if not aimbotHolding or not Hub.Aimbot then aimbotTarget=nil; return end
 
+    -- Don't move camera while seated (in a car) — vehicle camera fights it
+    local myChar = LocalPlayer.Character
+    if myChar then
+        local myHum = myChar:FindFirstChildOfClass("Humanoid")
+        if myHum and myHum.SeatPart then return end
+    end
+
     if not aimbotTarget or not aimbotTarget.char or not aimbotTarget.char.Parent then
         aimbotTarget = findAimTarget()
     end
@@ -614,7 +621,13 @@ RunService:BindToRenderStep("HubAimbot", Enum.RenderPriority.Camera.Value + 1, f
     local threshold = math.rad(Hub.AimbotSmooth * 0.5)
 
     if angleDiff > threshold then
-        local alpha = math.clamp(1 - (Hub.AimbotSmooth/100)*0.965, 0.035, 1)
+        -- Distance-based alpha: snap faster when close to prevent oscillation
+        local aDist = (Camera.CFrame.Position - head.Position).Magnitude
+        local baseAlpha = math.clamp(1 - (Hub.AimbotSmooth/100)*0.965, 0.035, 1)
+        local alpha = baseAlpha
+        if aDist < 20 then
+            alpha = math.clamp(baseAlpha * (20 / math.max(aDist, 3)), baseAlpha, 0.8)
+        end
         Camera.CFrame = Camera.CFrame:Lerp(goalCF, alpha)
     else
         Camera.CFrame = goalCF
@@ -922,6 +935,14 @@ RunService:BindToRenderStep("HubESP", Enum.RenderPriority.Camera.Value, function
 
         -- SKELETON (depth-anchored with relaxed validation)
         if Hub.SkeletonESP then
+            -- Skip skeleton for seated characters (car passengers have warped part positions)
+            local tgtHum = ch:FindFirstChildOfClass("Humanoid")
+            local tgtSeated = tgtHum and tgtHum.SeatPart
+            if tgtSeated then
+                for i = 1, #R15Bones do
+                    if e.bones[i] then e.bones[i].Visible = false end
+                end
+            else
             local hrpPos = eHRP.Position
             for i, bone in ipairs(R15Bones) do
                 if not e.bones[i] then e.bones[i]=newDraw("Line",{Thickness=1,Color=C.White}) end
@@ -931,17 +952,16 @@ RunService:BindToRenderStep("HubESP", Enum.RenderPriority.Camera.Value, function
                     -- Validate: both parts must be near the character (not at origin or glitched)
                     local d1 = (pp1 - hrpPos).Magnitude
                     local d2ok = (pp2 - hrpPos).Magnitude
-                    -- R15 limbs extend up to ~4 studs from HRP; bone pairs up to ~2 studs apart
-                    -- Use generous thresholds to prevent false negatives
+                    -- R15 limbs extend up to ~5 studs from HRP; bone pairs up to ~3 studs apart
                     local valid = d1 < 12 and d2ok < 12
-                    if valid then valid = (pp1 - pp2).Magnitude < 4 end
+                    if valid then valid = (pp1 - pp2).Magnitude < 6 end
                     if valid then
                         local s1,o1 = w2s(pp1)
                         local s2,o2 = w2s(pp2)
                         if o1 and o2 then
-                            -- Screen-space sanity: bones shouldn't span more than the box height
+                            -- Screen-space sanity: bones shouldn't span more than box height
                             local screenDist = (s1-s2).Magnitude
-                            if screenDist < h * 0.6 and screenDist > 0.5 then
+                            if screenDist < h * 0.7 and screenDist > 0.5 then
                                 e.bones[i].From=s1;e.bones[i].To=s2;e.bones[i].Visible=true
                             else e.bones[i].Visible=false end
                         else e.bones[i].Visible=false end
@@ -950,6 +970,7 @@ RunService:BindToRenderStep("HubESP", Enum.RenderPriority.Camera.Value, function
                     if e.bones[i] then e.bones[i].Visible=false end
                 end
             end
+            end -- close else (not seated)
         else
             for _,b in pairs(e.bones) do b.Visible=false end
         end
