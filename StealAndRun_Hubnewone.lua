@@ -788,25 +788,23 @@ RunService:BindToRenderStep("HubESP", Enum.RenderPriority.Camera.Value, function
             break
         end
 
-        local pos, onScr = w2s(eHRP.Position)
+        -- DEPTH-ANCHORED BOX: project 2 points on the character's vertical center column
+        -- This keeps the box perfectly locked to the player regardless of camera angle
+        local rootPos = eHRP.Position
+        local topWorld = rootPos + Vector3.new(0, 2.8, 0)   -- top of head above HRP
+        local botWorld = rootPos - Vector3.new(0, 3.0, 0)   -- bottom of feet below HRP
 
-        -- Project key body parts for accurate bounding box
-        local head = ch:FindFirstChild("Head")
-        local foot = ch:FindFirstChild("LeftFoot") or ch:FindFirstChild("Left Leg")
-        local rFoot = ch:FindFirstChild("RightFoot") or ch:FindFirstChild("Right Leg")
+        local topRaw, topOn = Camera:WorldToViewportPoint(topWorld)
+        local botRaw, botOn = Camera:WorldToViewportPoint(botWorld)
+        local ctrRaw, ctrOn = Camera:WorldToViewportPoint(rootPos)
 
-        local headPos, lFootPos, rFootPos, headScr = pos, pos, pos, pos
-        if head then headPos = w2s(head.Position + Vector3.new(0, 0.8, 0)) or pos end
-        if foot then lFootPos = w2s(foot.Position - Vector3.new(0, 0.3, 0)) or pos end
-        if rFoot then rFootPos = w2s(rFoot.Position - Vector3.new(0, 0.3, 0)) or pos end
-        if head then headScr = w2s(head.Position) or pos end
+        local pos = Vector2.new(ctrRaw.X, ctrRaw.Y)
 
         -- If player is behind camera, hide box/skeleton but keep name+tracer via clamped position
-        if not onScr then
+        if not ctrOn then
             for _,k in ipairs({"bTL","bTR","bBL","bBR","bT","bB","bL","bR"}) do d[k].Visible=false end
             d.hp.Visible=false;d.hpBG.Visible=false;d.role.Visible=false;d.gun.Visible=false;d.money.Visible=false
             for _,b in pairs(e.bones) do b.Visible=false end
-            -- Clamp to screen edge for name + tracer
             local ex = math.clamp(pos.X, 20, vpS.X - 20)
             local ey = math.clamp(pos.Y, 20, vpS.Y - 20)
             if Hub.NameESP then
@@ -820,14 +818,28 @@ RunService:BindToRenderStep("HubESP", Enum.RenderPriority.Camera.Value, function
             break
         end
 
-        local topY = headPos.Y
-        local botY = math.max(lFootPos.Y, rFootPos.Y)
-        if botY <= topY then botY = topY + 40 end
-        local h = botY - topY
-        local w = h * 0.55
-        local cx = headScr.X
-        local x1,y1,x2,y2 = cx-w/2, topY, cx+w/2, botY
-        local cLen = math.max(w*0.25, 4)
+        -- Both top and bottom must be on screen for box; use center X for stability
+        local cx = ctrRaw.X
+        local y1, y2
+
+        if topOn and botOn then
+            y1 = topRaw.Y
+            y2 = botRaw.Y
+        else
+            -- Fallback: calculate from depth using pixels-per-stud
+            local aboveRaw = Camera:WorldToViewportPoint(rootPos + Vector3.new(0, 1, 0))
+            local pps = math.abs(aboveRaw.Y - ctrRaw.Y)
+            if pps < 1 then pps = 1 end
+            y1 = ctrRaw.Y - pps * 2.8
+            y2 = ctrRaw.Y + pps * 3.0
+        end
+
+        if y2 <= y1 then y2 = y1 + 40 end
+        local h = y2 - y1
+        local w = h * 0.5
+        local x1 = cx - w / 2
+        local x2 = cx + w / 2
+        local cLen = math.max(w * 0.25, 4)
 
         -- BOX
         if Hub.BoxESP then
@@ -853,7 +865,7 @@ RunService:BindToRenderStep("HubESP", Enum.RenderPriority.Camera.Value, function
 
         -- NAME
         if Hub.NameESP then
-            d.nm.Position=Vector2.new(cx, topY-16)
+            d.nm.Position=Vector2.new(cx, y1-16)
             d.nm.Text=plr.DisplayName.." ["..math.floor(dist).."m]"
             d.nm.Visible=true
         else d.nm.Visible=false end
@@ -879,7 +891,7 @@ RunService:BindToRenderStep("HubESP", Enum.RenderPriority.Camera.Value, function
             local roleText = crim and "CRIMINAL" or "CIVILIAN"
             d.role.Text = roleText
             d.role.Color = roleCol
-            d.role.Position = Vector2.new(cx, botY + 2)
+            d.role.Position = Vector2.new(cx, y2 + 2)
             d.role.Visible = true
             for _,k in ipairs({"bTL","bTR","bBL","bBR","bT","bB","bL","bR"}) do
                 d[k].Color = roleCol
@@ -895,12 +907,12 @@ RunService:BindToRenderStep("HubESP", Enum.RenderPriority.Camera.Value, function
             if gun then
                 d.gun.Text = "["..gun.."]"
                 d.gun.Color = Color3.fromRGB(255,180,60)
-                d.gun.Position = Vector2.new(cx, botY + gunOffset)
+                d.gun.Position = Vector2.new(cx, y2 + gunOffset)
                 d.gun.Visible = true
             else
                 d.gun.Text = "[Unarmed]"
                 d.gun.Color = Color3.fromRGB(150,150,150)
-                d.gun.Position = Vector2.new(cx, botY + gunOffset)
+                d.gun.Position = Vector2.new(cx, y2 + gunOffset)
                 d.gun.Visible = true
             end
         else d.gun.Visible = false end
@@ -908,7 +920,7 @@ RunService:BindToRenderStep("HubESP", Enum.RenderPriority.Camera.Value, function
         -- MONEY ESP (disabled — game stores money server-side only)
         d.money.Visible = false
 
-        -- SKELETON (strict checks to prevent spiking)
+        -- SKELETON (depth-anchored with relaxed validation)
         if Hub.SkeletonESP then
             local hrpPos = eHRP.Position
             for i, bone in ipairs(R15Bones) do
@@ -916,14 +928,22 @@ RunService:BindToRenderStep("HubESP", Enum.RenderPriority.Camera.Value, function
                 local bp1,bp2 = ch:FindFirstChild(bone[1]), ch:FindFirstChild(bone[2])
                 if bp1 and bp2 then
                     local pp1, pp2 = bp1.Position, bp2.Position
-                    local valid = pp1.Magnitude > 5 and pp2.Magnitude > 5
-                    if valid then valid = (pp1 - pp2).Magnitude < 5 end
-                    if valid then valid = (pp1 - hrpPos).Magnitude < 8 and (pp2 - hrpPos).Magnitude < 8 end
+                    -- Validate: both parts must be near the character (not at origin or glitched)
+                    local d1 = (pp1 - hrpPos).Magnitude
+                    local d2ok = (pp2 - hrpPos).Magnitude
+                    -- R15 limbs extend up to ~4 studs from HRP; bone pairs up to ~2 studs apart
+                    -- Use generous thresholds to prevent false negatives
+                    local valid = d1 < 12 and d2ok < 12
+                    if valid then valid = (pp1 - pp2).Magnitude < 4 end
                     if valid then
                         local s1,o1 = w2s(pp1)
                         local s2,o2 = w2s(pp2)
-                        if o1 and o2 and (s1-s2).Magnitude < 150 then
-                            e.bones[i].From=s1;e.bones[i].To=s2;e.bones[i].Visible=true
+                        if o1 and o2 then
+                            -- Screen-space sanity: bones shouldn't span more than the box height
+                            local screenDist = (s1-s2).Magnitude
+                            if screenDist < h * 0.6 and screenDist > 0.5 then
+                                e.bones[i].From=s1;e.bones[i].To=s2;e.bones[i].Visible=true
+                            else e.bones[i].Visible=false end
                         else e.bones[i].Visible=false end
                     else e.bones[i].Visible=false end
                 else
