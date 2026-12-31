@@ -774,7 +774,7 @@ local function getItemPrice(item)
     return nil
 end
 
-RunService:BindToRenderStep("HubESP", Enum.RenderPriority.Camera.Value, function()
+RunService:BindToRenderStep("HubESP", Enum.RenderPriority.Camera.Value + 2, function()
     local hrp = getHRP()
     local vpS = Camera.ViewportSize
 
@@ -959,9 +959,13 @@ RunService:BindToRenderStep("HubESP", Enum.RenderPriority.Camera.Value, function
                         local s1,o1 = w2s(pp1)
                         local s2,o2 = w2s(pp2)
                         if o1 and o2 then
-                            -- Screen-space sanity: bones shouldn't span more than box height
-                            local screenDist = (s1-s2).Magnitude
-                            if screenDist < h * 0.7 and screenDist > 0.5 then
+                            -- Bone points must stay within the ESP box region (with margin)
+                            local margin = h * 0.4
+                            local inBox = s1.X > (x1 - margin) and s1.X < (x2 + margin)
+                                and s1.Y > (y1 - margin) and s1.Y < (y2 + margin)
+                                and s2.X > (x1 - margin) and s2.X < (x2 + margin)
+                                and s2.Y > (y1 - margin) and s2.Y < (y2 + margin)
+                            if inBox then
                                 e.bones[i].From=s1;e.bones[i].To=s2;e.bones[i].Visible=true
                             else e.bones[i].Visible=false end
                         else e.bones[i].Visible=false end
